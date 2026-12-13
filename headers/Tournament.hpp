@@ -1,0 +1,38 @@
+#pragma once
+#include <cstddef>
+#include <string>
+#include <vector>
+#include "Player.hpp"
+#include "Match.hpp"
+#include "ScoringRules.hpp"
+
+class Tournament{
+private:
+    std::vector<Player> players;
+    int playerIdCounter;
+    std::vector<Match> matches;
+    int matchIdCounter;
+
+    bool isMatchScheduled(int firstPlayerId, int secondPlayerId) const;
+    std::size_t getPossibleMatchCount() const;
+    std::size_t findMatchForResult(int matchId) const;
+    void saveMatch(int firstPlayerId, int secondPlayerId);
+    std::string getPlayerLabel(int playerId) const;
+    int calculatePoints(int playerId, const ScoringRules& rules) const;
+
+public:
+    Tournament();
+    void addPlayer(const std::string& playerName);
+    void listPlayers() const;
+    void listMatch() const;
+    void addMatch(int firstPlayerId, int secondPlayerId);
+    void generateSchedule();
+    void recordResult(int matchId, MatchResult result);
+    void listStandings(const ScoringRules& rules) const;
+    bool isPlayerRegistered(int playerId) const;
+    bool canAddMatch() const;
+    bool canChooseOpponent(int playerId) const;
+    bool canRecordResult() const;
+    bool canRecordResult(int matchId) const;
+    std::size_t getPlayedMatchCount() const;
+};
