@@ -1,16 +1,40 @@
-# Tournament_management_cpp_Coursework
+# Tournament Management System
 
-## Current Features
+Учебный проект на C++ для управления турнирами по круговой системе: каждый игрок встречается с каждым соперником один раз.
 
-The current version is a C++ console application for managing round-robin tournaments. It can:
+## Что умеет программа
 
-- Register players and display their IDs.
-- Create matches manually or generate a schedule with one match per pair of players.
-- Record a win, a loss, or a draw for each match.
-- Display the standings using either a 3–1–0 or a 2–1–0 scoring system and show when players share first place.
+- Регистрировать игроков и выводить их список.
+- Создавать матчи вручную или составлять расписание для всех пар без дублей.
+- Записывать победу одного из игроков или ничью.
+- Показывать турнирную таблицу, текущих лидеров и итог турнира, в том числе разделённое первое место.
 
-## Project Status
+## Как устроен код
 
-- Console version: working.
-- Qt graphical interface: in development.
-- Automated tests: in development.
+- `Player` хранит имя и ID игрока.
+- `Match` хранит номер матча, ID участников и результат.
+- `Tournament` управляет игроками, матчами, расписанием и подсчётом очков.
+- `ScoringRules` задаёт общий интерфейс для правил начисления очков.
+- `main.cpp` обрабатывает команды консольного меню.
+
+### Паттерн «Стратегия»
+
+`ScoringRules` задаёт общий интерфейс для правил подсчёта очков. `ThreePointRules` начисляет 3 очка за победу, 1 за ничью и 0 за поражение, а `TwoPointRules` — 2, 1 и 0 соответственно. Турнир может пересчитать таблицу по любой из двух схем, не меняя записанные результаты матчей.
+
+## Сборка и запуск
+
+Нужны CMake и компилятор с поддержкой C++17. Выполните команды из корня репозитория:
+
+```sh
+cmake -S . -B build
+cmake --build build
+./build/tournament
+```
+
+Команда `help` показывает список команд, `standings` — турнирную таблицу, `q` завершает программу.
+
+## Статус проекта
+
+- Консольная версия: работает, сборка проверена.
+- Графический интерфейс на Qt: в разработке.
+- Автоматические тесты: проверки GoogleTest прошли локально; подключение к CMake и публикация тестов ещё не завершены.
