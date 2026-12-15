@@ -1,3 +1,4 @@
+#include "QtApp.hpp"
 #include "Tournament.hpp"
 
 #include <QApplication> // для создания приложения
@@ -16,11 +17,7 @@
 #include <QMessageBox>
 #include <algorithm>
 
-int runGui(int argc, char* argv[]) {
-    QApplication app(argc, argv);
-    Tournament tournament;
-
-    QWidget window;
+void setupTournamentWindow(QWidget& window, Tournament& tournament) {
     window.setWindowTitle(QStringLiteral("Tournament Manager"));
     window.resize(600, 400);
 
@@ -33,6 +30,7 @@ int runGui(int argc, char* argv[]) {
     pages->addWidget(playersPage);
 
     auto* playerList = new QListWidget;
+    playerList->setObjectName(QStringLiteral("playerList"));
     QFont font = playerList->font();
     font.setPointSize(16);
     playerList->setFont(font);
@@ -44,8 +42,10 @@ int runGui(int argc, char* argv[]) {
     addPlayerLayout->addWidget(playerList);
 
     auto* playerNameInput = new QLineEdit;
+    playerNameInput->setObjectName(QStringLiteral("playerNameInput"));
     playerNameInput->setPlaceholderText(QStringLiteral("Enter name"));
     auto* addPlayerButton = new QPushButton(QStringLiteral("Add Player"));
+    addPlayerButton->setObjectName(QStringLiteral("addPlayerButton"));
 
     auto* playerInputRow = new QHBoxLayout;
     playerInputRow->addWidget(playerNameInput, 1);
@@ -53,6 +53,7 @@ int runGui(int argc, char* argv[]) {
     addPlayerLayout->addLayout(playerInputRow);
 
     auto* setupMatchesButton = new QPushButton(QStringLiteral("Setup Matches"));
+    setupMatchesButton->setObjectName(QStringLiteral("setupMatchesButton"));
     addPlayerLayout->addWidget(setupMatchesButton, 0, Qt::AlignLeft);
 
     QObject::connect(addPlayerButton, &QPushButton::clicked, &window,
@@ -86,6 +87,7 @@ int runGui(int argc, char* argv[]) {
     auto* matchesWindow = new QWidget;
     auto* matchesLayout = new QVBoxLayout(matchesWindow);
     auto* backToPlayersButton = new QPushButton(QStringLiteral("Back to Add Players"));
+    backToPlayersButton->setObjectName(QStringLiteral("backToPlayersButton"));
 
     auto* matchesListTitle = new QLabel(QStringLiteral("Matches List"));
     QFont matchesTitleFont = matchesListTitle->font();
@@ -94,17 +96,22 @@ int runGui(int argc, char* argv[]) {
     matchesLayout->addWidget(matchesListTitle);
 
     auto* matchesList = new QListWidget;
+    matchesList->setObjectName(QStringLiteral("matchesList"));
     QFont matchesFont = matchesList->font();
     matchesFont.setPointSize(16);
     matchesList->setFont(matchesFont);
     matchesLayout->addWidget(matchesList);
 
     auto* matchStatus = new QLabel;
+    matchStatus->setObjectName(QStringLiteral("matchStatus"));
     matchesLayout->addWidget(matchStatus);
 
     auto* firstPlayerBox = new QComboBox;
+    firstPlayerBox->setObjectName(QStringLiteral("firstPlayerBox"));
     auto* secondPlayerBox = new QComboBox;
+    secondPlayerBox->setObjectName(QStringLiteral("secondPlayerBox"));
     auto* addMatchButton = new QPushButton(QStringLiteral("Add Match"));
+    addMatchButton->setObjectName(QStringLiteral("addMatchButton"));
     auto* matchInputRow = new QHBoxLayout;
     matchInputRow->addWidget(firstPlayerBox, 1);
     matchInputRow->addWidget(secondPlayerBox, 1);
@@ -112,9 +119,12 @@ int runGui(int argc, char* argv[]) {
     matchesLayout->addLayout(matchInputRow);
 
     auto* autoScheduleButton = new QPushButton(QStringLiteral("Auto Schedule Matches"));
+    autoScheduleButton->setObjectName(QStringLiteral("autoScheduleButton"));
     auto* recordResultButton = new QPushButton(QStringLiteral("Record Result"));
+    recordResultButton->setObjectName(QStringLiteral("recordResultButton"));
     recordResultButton->setEnabled(false);
     auto* standingsButton = new QPushButton(QStringLiteral("Standings"));
+    standingsButton->setObjectName(QStringLiteral("standingsButton"));
     auto* matchActions = new QHBoxLayout;
     matchActions->addWidget(autoScheduleButton);
     matchActions->addWidget(recordResultButton);
@@ -275,6 +285,13 @@ int runGui(int argc, char* argv[]) {
         pages->setCurrentWidget(playersPage);
     });
 
+}
+
+int runGui(int argc, char* argv[]) {
+    QApplication app(argc, argv);
+    Tournament tournament;
+    QWidget window;
+    setupTournamentWindow(window, tournament);
     window.show();
     return app.exec();
 }
