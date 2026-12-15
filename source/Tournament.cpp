@@ -20,6 +20,14 @@ void Tournament::addPlayer(const std::string& playerName) {
     ++playerIdCounter;
     std::cout << formatPlayerLabel(player.getId(), player.getName()) << " added.\n";
 }
+const std::vector<Player>& Tournament::getPlayers() const {
+    return players;
+}
+
+const std::vector<Match>& Tournament::getMatches() const {
+    return matches;
+}
+
 void Tournament::listPlayers() const {
     if (players.empty()) {
         std::cout << "No players registered yet.\n";
@@ -162,6 +170,10 @@ void Tournament::generateSchedule() {
     } else {
         std::cout << "Matches added: " << matches.size() - previousMatchCount << "\n";
     }
+}
+
+std::size_t Tournament::getMatchCount() const {
+    return matches.size();
 }
 
 std::size_t Tournament::getPlayedMatchCount() const {

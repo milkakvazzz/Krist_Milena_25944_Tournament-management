@@ -1,0 +1,280 @@
+#include "Tournament.hpp"
+
+#include <QApplication> // для создания приложения
+#include <QLabel> // для заголовка списка
+#include <QLineEdit> // для ввода имени игрока
+#include <QPushButton> //для создания кнопки
+#include <QString> // для работы со строками
+#include <QVBoxLayout> // для вертикального расположения виджетов
+#include <QHBoxLayout> // для горизонтального расположения виджетов
+#include <QWidget> // для создания окна приложения
+#include <QListWidget> // для создания списка
+#include <QFont> // для работы со шрифтами
+#include <QStackedWidget> // для создания переключаемых страниц
+#include <QComboBox>
+#include <QInputDialog>
+#include <QMessageBox>
+#include <algorithm>
+
+int runGui(int argc, char* argv[]) {
+    QApplication app(argc, argv);
+    Tournament tournament;
+
+    QWidget window;
+    window.setWindowTitle(QStringLiteral("Tournament Manager"));
+    window.resize(600, 400);
+
+    auto* windowLayout = new QVBoxLayout(&window);
+    auto* pages = new QStackedWidget;
+    windowLayout->addWidget(pages);
+
+    auto* playersPage = new QWidget;
+    auto* addPlayerLayout = new QVBoxLayout(playersPage);
+    pages->addWidget(playersPage);
+
+    auto* playerList = new QListWidget;
+    QFont font = playerList->font();
+    font.setPointSize(16);
+    playerList->setFont(font);
+    auto* playerListTitle = new QLabel(QStringLiteral("Player List"));
+    QFont titleFont = playerListTitle->font();
+    titleFont.setPointSize(20);
+    playerListTitle->setFont(titleFont);
+    addPlayerLayout->addWidget(playerListTitle);
+    addPlayerLayout->addWidget(playerList);
+
+    auto* playerNameInput = new QLineEdit;
+    playerNameInput->setPlaceholderText(QStringLiteral("Enter name"));
+    auto* addPlayerButton = new QPushButton(QStringLiteral("Add Player"));
+
+    auto* playerInputRow = new QHBoxLayout;
+    playerInputRow->addWidget(playerNameInput, 1);
+    playerInputRow->addWidget(addPlayerButton);
+    addPlayerLayout->addLayout(playerInputRow);
+
+    auto* setupMatchesButton = new QPushButton(QStringLiteral("Setup Matches"));
+    addPlayerLayout->addWidget(setupMatchesButton, 0, Qt::AlignLeft);
+
+    QObject::connect(addPlayerButton, &QPushButton::clicked, &window,
+                     [&tournament, playerNameInput, playerList] {
+        const QString playerName = playerNameInput->text().trimmed();
+        if (playerName.isEmpty()) {
+            playerNameInput->setFocus();
+            return;
+        }
+
+        const auto previousPlayerCount = tournament.getPlayers().size();
+        tournament.addPlayer(playerName.toStdString());
+        const auto& players = tournament.getPlayers();
+        if (players.size() == previousPlayerCount) {
+            return;
+        }
+
+        const Player& newPlayer = players.back();
+        playerList->addItem(QStringLiteral("%1 %2")
+                                .arg(newPlayer.getId())
+                                .arg(QString::fromStdString(newPlayer.getName())));
+        playerNameInput->clear();
+        playerNameInput->setFocus();
+    });
+
+    QObject::connect(playerNameInput, &QLineEdit::returnPressed,
+                     addPlayerButton, &QPushButton::click);
+
+
+    // Matches Page -----------------------------------------------------------------------
+    auto* matchesWindow = new QWidget;
+    auto* matchesLayout = new QVBoxLayout(matchesWindow);
+    auto* backToPlayersButton = new QPushButton(QStringLiteral("Back to Add Players"));
+
+    auto* matchesListTitle = new QLabel(QStringLiteral("Matches List"));
+    QFont matchesTitleFont = matchesListTitle->font();
+    matchesTitleFont.setPointSize(20);
+    matchesListTitle->setFont(matchesTitleFont);
+    matchesLayout->addWidget(matchesListTitle);
+
+    auto* matchesList = new QListWidget;
+    QFont matchesFont = matchesList->font();
+    matchesFont.setPointSize(16);
+    matchesList->setFont(matchesFont);
+    matchesLayout->addWidget(matchesList);
+
+    auto* matchStatus = new QLabel;
+    matchesLayout->addWidget(matchStatus);
+
+    auto* firstPlayerBox = new QComboBox;
+    auto* secondPlayerBox = new QComboBox;
+    auto* addMatchButton = new QPushButton(QStringLiteral("Add Match"));
+    auto* matchInputRow = new QHBoxLayout;
+    matchInputRow->addWidget(firstPlayerBox, 1);
+    matchInputRow->addWidget(secondPlayerBox, 1);
+    matchInputRow->addWidget(addMatchButton);
+    matchesLayout->addLayout(matchInputRow);
+
+    auto* autoScheduleButton = new QPushButton(QStringLiteral("Auto Schedule Matches"));
+    auto* recordResultButton = new QPushButton(QStringLiteral("Record Result"));
+    recordResultButton->setEnabled(false);
+    auto* standingsButton = new QPushButton(QStringLiteral("Standings"));
+    auto* matchActions = new QHBoxLayout;
+    matchActions->addWidget(autoScheduleButton);
+    matchActions->addWidget(recordResultButton);
+    matchActions->addWidget(standingsButton);
+    matchActions->addStretch();
+    matchesLayout->addLayout(matchActions);
+
+    matchesLayout->addWidget(backToPlayersButton, 0, Qt::AlignLeft);
+    pages->addWidget(matchesWindow);
+
+    const auto playerLabel = [](const Player& player) {
+        return QStringLiteral("%1 %2").arg(player.getId())
+            .arg(QString::fromStdString(player.getName()));
+    };
+    const auto labelForId = [&tournament, playerLabel](int id) {
+        for (const Player& player : tournament.getPlayers()) {
+            if (player.getId() == id) {
+                return playerLabel(player);
+            }
+        }
+        return QString::number(id);
+    };
+    const auto refreshMatches = [&tournament, matchesList, labelForId] {
+        matchesList->clear();
+        for (const Match& match : tournament.getMatches()) {
+            const QString first = labelForId(match.getFirstPlayerId());
+            const QString second = labelForId(match.getSecondPlayerId());
+            QString result = QStringLiteral("Not played");
+            switch (match.getResult()) {
+                case MatchResult::FirstPlayerWin: result = first + QStringLiteral(" won"); break;
+                case MatchResult::SecondPlayerWin: result = second + QStringLiteral(" won"); break;
+                case MatchResult::Draw: result = QStringLiteral("Draw"); break;
+                case MatchResult::NotPlayed: break;
+            }
+            auto* item = new QListWidgetItem(
+                QStringLiteral("#%1: %2 vs %3 — %4").arg(match.getMatchId()).arg(first, second, result),
+                matchesList);
+            item->setData(Qt::UserRole, match.getMatchId());
+        }
+    };
+
+    QObject::connect(setupMatchesButton, &QPushButton::clicked, pages, [=, &tournament] {
+        firstPlayerBox->clear();
+        secondPlayerBox->clear();
+        for (const Player& player : tournament.getPlayers()) {
+            const QString label = playerLabel(player);
+            firstPlayerBox->addItem(label, player.getId());
+            secondPlayerBox->addItem(label, player.getId());
+        }
+        const bool enoughPlayers = secondPlayerBox->count() >= 2;
+        if (enoughPlayers) {
+            secondPlayerBox->setCurrentIndex(1);
+        }
+        addMatchButton->setEnabled(enoughPlayers);
+        autoScheduleButton->setEnabled(enoughPlayers);
+        recordResultButton->setEnabled(enoughPlayers);
+        standingsButton->setEnabled(!tournament.getPlayers().empty());
+        matchStatus->setText(enoughPlayers ? QString() : QStringLiteral("Add at least two players to schedule matches."));
+        refreshMatches();
+        pages->setCurrentWidget(matchesWindow);
+    });
+
+    QObject::connect(addMatchButton, &QPushButton::clicked, matchesWindow, [=, &tournament] {
+        const int first = firstPlayerBox->currentData().toInt();
+        const int second = secondPlayerBox->currentData().toInt();
+        if (first == second) {
+            matchStatus->setText(QStringLiteral("Choose two different players."));
+            return;
+        }
+        const auto before = tournament.getMatchCount();
+        tournament.addMatch(first, second);
+        if (tournament.getMatchCount() == before) {
+            matchStatus->setText(QStringLiteral("These players already have a match."));
+            return;
+        }
+        refreshMatches();
+        matchStatus->setText(QStringLiteral("Match added."));
+    });
+
+    QObject::connect(autoScheduleButton, &QPushButton::clicked, matchesWindow, [=, &tournament] {
+        const auto before = tournament.getMatchCount();
+        tournament.generateSchedule();
+        const auto added = tournament.getMatchCount() - before;
+        refreshMatches();
+        matchStatus->setText(added ? QStringLiteral("Matches added: %1").arg(added)
+                                  : QStringLiteral("All pairs already have matches."));
+    });
+
+    QObject::connect(recordResultButton, &QPushButton::clicked, matchesWindow, [=, &tournament] {
+        const auto* item = matchesList->currentItem();
+        if (!item) {
+            matchStatus->setText(QStringLiteral("Select a match first."));
+            return;
+        }
+        const int matchId = item->data(Qt::UserRole).toInt();
+        if (!tournament.canRecordResult(matchId)) {
+            matchStatus->setText(QStringLiteral("This match already has a result."));
+            return;
+        }
+        for (const Match& match : tournament.getMatches()) {
+            if (match.getMatchId() != matchId) {
+                continue;
+            }
+            const QStringList choices{
+                labelForId(match.getFirstPlayerId()) + QStringLiteral(" wins"),
+                labelForId(match.getSecondPlayerId()) + QStringLiteral(" wins"),
+                QStringLiteral("Draw"),
+            };
+            bool accepted = false;
+            const QString choice = QInputDialog::getItem(matchesWindow, QStringLiteral("Record Result"),
+                QStringLiteral("Result:"), choices, 0, false, &accepted);
+            if (!accepted) {
+                return;
+            }
+            const MatchResult result = choice == choices[0] ? MatchResult::FirstPlayerWin
+                : choice == choices[1] ? MatchResult::SecondPlayerWin : MatchResult::Draw;
+            tournament.recordResult(matchId, result);
+            refreshMatches();
+            matchStatus->setText(QStringLiteral("Result saved."));
+            return;
+        }
+    });
+
+    QObject::connect(standingsButton, &QPushButton::clicked, matchesWindow, [=, &tournament] {
+        const QStringList choices{QStringLiteral("3–1–0"), QStringLiteral("2–1–0")};
+        bool accepted = false;
+        const QString choice = QInputDialog::getItem(matchesWindow, QStringLiteral("Standings"),
+            QStringLiteral("Scoring rule (win–draw–loss):"), choices, 0, false, &accepted);
+        if (!accepted) {
+            return;
+        }
+        const ThreePointRules threePointRules;
+        const TwoPointRules twoPointRules;
+        const ScoringRules& rules = choice == choices[0]
+            ? static_cast<const ScoringRules&>(threePointRules) : twoPointRules;
+        struct Row {
+            QString player;
+            int points;
+        };
+        std::vector<Row> rows;
+        for (const Player& player : tournament.getPlayers()) {
+            rows.push_back({playerLabel(player), tournament.calculatePoints(player.getId(), rules)});
+        }
+        std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
+            return a.points > b.points;
+        });
+        QStringList standings;
+        for (const Row& row : rows) {
+            standings.append(QStringLiteral("%1: %2").arg(row.player).arg(row.points));
+        }
+        QMessageBox dialog(QMessageBox::Information, QStringLiteral("Standings"), standings.join(QChar(10)),
+                           QMessageBox::Ok, matchesWindow);
+        dialog.setTextFormat(Qt::PlainText);
+        dialog.exec();
+    });
+
+    QObject::connect(backToPlayersButton, &QPushButton::clicked, pages, [pages, playersPage] {
+        pages->setCurrentWidget(playersPage);
+    });
+
+    window.show();
+    return app.exec();
+}
