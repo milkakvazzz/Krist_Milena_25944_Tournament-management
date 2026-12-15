@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <iosfwd>
 #include <string>
 #include <vector>
 #include "Player.hpp"
@@ -30,7 +31,7 @@ public:
     void generateSchedule();
     void recordResult(int matchId, MatchResult result);
     int calculatePoints(int playerId, const ScoringRules& rules) const;
-    void listStandings(const ScoringRules& rules) const;
+    void listStandings(const ScoringRules& rules, std::ostream& out) const;
     bool isPlayerRegistered(int playerId) const;
     bool canAddMatch() const;
     bool canChooseOpponent(int playerId) const;

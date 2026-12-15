@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.16)
 project(TournamentManager LANGUAGES CXX)
 
 option(TOURNAMENT_WITH_QT "Build the graphical mode" OFF)
+option(BUILD_TESTING "Build the GoogleTest suite" OFF)
+
+include(CTest)
 
 add_library(tournament_core STATIC
     source/Player.cpp
@@ -20,4 +23,12 @@ if(TOURNAMENT_WITH_QT)
     target_sources(tournament PRIVATE QtApp/QtApp.cpp)
     target_compile_definitions(tournament PRIVATE TOURNAMENT_WITH_QT)
     target_link_libraries(tournament PRIVATE Qt6::Widgets)
+endif()
+
+if(BUILD_TESTING)
+    find_package(GTest CONFIG REQUIRED)
+    add_executable(tournament_tests tests/TournamentTests.cpp)
+    target_link_libraries(tournament_tests PRIVATE tournament_core GTest::gtest_main)
+    include(GoogleTest)
+    gtest_discover_tests(tournament_tests)
 endif()

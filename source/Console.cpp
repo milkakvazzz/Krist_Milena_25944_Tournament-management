@@ -157,7 +157,7 @@ int runConsole() {
         else if (input == "standings") {
             if (tournament.getPlayedMatchCount() == 0) {
                 ThreePointRules rules;
-                tournament.listStandings(rules);
+                tournament.listStandings(rules, std::cout);
                 continue;
             }
 
@@ -169,10 +169,10 @@ int runConsole() {
 
             if (rulesInput == "1") {
                 ThreePointRules rules;
-                tournament.listStandings(rules);
+                tournament.listStandings(rules, std::cout);
             } else if (rulesInput == "2") {
                 TwoPointRules rules;
-                tournament.listStandings(rules);
+                tournament.listStandings(rules, std::cout);
             } else {
                 std::cout << "Invalid choice. Enter 1 or 2.\n";
             }

@@ -255,9 +255,9 @@ int Tournament::calculatePoints(int playerId, const ScoringRules& rules) const {
     return points;
 }
 
-void Tournament::listStandings(const ScoringRules& rules) const {
+void Tournament::listStandings(const ScoringRules& rules, std::ostream& out) const {
     if (players.empty()) {
-        std::cout << "No players registered yet.\n";
+        out << "No players registered yet.\n";
         return;
     }
 
@@ -281,14 +281,14 @@ void Tournament::listStandings(const ScoringRules& rules) const {
         }
     }
 
-    std::cout << "Standings:\n";
+    out << "Standings:\n";
     for (const Standing& s : standings) {
-        std::cout << formatPlayerLabel(s.playerId, s.name) << " - " << s.points << " points\n";
+        out << formatPlayerLabel(s.playerId, s.name) << " - " << s.points << " points\n";
     }
 
     std::size_t playedMatches = getPlayedMatchCount();
     if (playedMatches == 0) {
-        std::cout << "The tournament has not started yet.\n";
+        out << "The tournament has not started yet.\n";
         return;
     }
 
@@ -301,25 +301,25 @@ void Tournament::listStandings(const ScoringRules& rules) const {
     }
 
     if (playedMatches < totalMatches) {
-        std::cout << "Tournament in progress. ";
+        out << "Tournament in progress. ";
         if (leaderCount == 1) {
-            std::cout << "Current leader: ";
+            out << "Current leader: ";
         } else {
-            std::cout << "Current leaders: ";
+            out << "Current leaders: ";
         }
     } else if (leaderCount == 1) {
-        std::cout << "Tournament winner: ";
+        out << "Tournament winner: ";
     } else {
-        std::cout << "Shared first place: ";
+        out << "Shared first place: ";
     }
 
     for (std::size_t i = 0; i < leaderCount; ++i) {
         if (i > 0) {
-            std::cout << ", ";
+            out << ", ";
         }
-        std::cout << formatPlayerLabel(standings[i].playerId, standings[i].name);
+        out << formatPlayerLabel(standings[i].playerId, standings[i].name);
     }
-    std::cout << " | Points: " << topPoints << "\n";
+    out << " | Points: " << topPoints << "\n";
 }
 
 bool Tournament::isPlayerRegistered(int playerId) const {
