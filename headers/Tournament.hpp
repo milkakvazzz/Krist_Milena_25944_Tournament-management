@@ -18,21 +18,24 @@ private:
     std::size_t findMatchForResult(int matchId) const;
     void saveMatch(int firstPlayerId, int secondPlayerId);
     std::string getPlayerLabel(int playerId) const;
-    int calculatePoints(int playerId, const ScoringRules& rules) const;
 
 public:
     Tournament();
     void addPlayer(const std::string& playerName);
+    const std::vector<Player>& getPlayers() const;
+    const std::vector<Match>& getMatches() const;
     void listPlayers() const;
     void listMatch() const;
     void addMatch(int firstPlayerId, int secondPlayerId);
     void generateSchedule();
     void recordResult(int matchId, MatchResult result);
+    int calculatePoints(int playerId, const ScoringRules& rules) const;
     void listStandings(const ScoringRules& rules) const;
     bool isPlayerRegistered(int playerId) const;
     bool canAddMatch() const;
     bool canChooseOpponent(int playerId) const;
     bool canRecordResult() const;
     bool canRecordResult(int matchId) const;
+    std::size_t getMatchCount() const;
     std::size_t getPlayedMatchCount() const;
 };
