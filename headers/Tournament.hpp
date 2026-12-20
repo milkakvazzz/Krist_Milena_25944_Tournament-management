@@ -26,12 +26,14 @@ public:
     const std::vector<Player>& getPlayers() const;
     const std::vector<Match>& getMatches() const;
     void listPlayers() const;
-    void listMatch() const;
+    void listMatch(std::ostream& out) const;
     void addMatch(int firstPlayerId, int secondPlayerId);
     void generateSchedule();
     void recordResult(int matchId, MatchResult result);
+    bool editResult(int matchId, MatchResult newResult);
     int calculatePoints(int playerId, const ScoringRules& rules) const;
     void listStandings(const ScoringRules& rules, std::ostream& out) const;
+    bool saveResults(const std::string& filename, const ScoringRules& rules) const;
     bool isPlayerRegistered(int playerId) const;
     bool canAddMatch() const;
     bool canChooseOpponent(int playerId) const;

@@ -1,4 +1,6 @@
 #include <cstddef>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <utility>
 #include "Tournament.hpp"
@@ -39,28 +41,28 @@ void Tournament::listPlayers() const {
     }
 }
 
-void Tournament::listMatch() const {
+void Tournament::listMatch(std::ostream& out) const {
     if (matches.empty()) {
-        std::cout << "No matches yet.\n";
+        out << "No matches yet.\n";
         return;
     } 
     else {
-        std::cout << "Match list: \n";
+        out << "Match list: \n";
         for (const Match& m : matches) {
             std::string firstPlayer = getPlayerLabel(m.getFirstPlayerId());
             std::string secondPlayer = getPlayerLabel(m.getSecondPlayerId());
 
-            std::cout << "Match #" << m.getMatchId()
+            out << "Match #" << m.getMatchId()
                       << ": " << firstPlayer << " VS " << secondPlayer << " - ";
 
             if (m.getResult() == MatchResult::FirstPlayerWin) {
-                std::cout << firstPlayer << " won\n";
+                out << firstPlayer << " won\n";
             } else if (m.getResult() == MatchResult::SecondPlayerWin) {
-                std::cout << secondPlayer << " won\n";
+                out << secondPlayer << " won\n";
             } else if (m.getResult() == MatchResult::Draw) {
-                std::cout << "draw\n";
+                out << "draw\n";
             } else {
-                std::cout << "not played\n";
+                out << "not played\n";
             }
         }
     }
@@ -231,6 +233,22 @@ void Tournament::recordResult(int matchId, MatchResult result) {
     std::cout << "Result saved for match #" << matchId << ".\n";
 }
 
+bool Tournament::editResult(int matchId, MatchResult newResult) {
+    if (newResult != MatchResult::FirstPlayerWin &&
+        newResult != MatchResult::SecondPlayerWin &&
+        newResult != MatchResult::Draw) {
+        return false;
+    }
+
+    for (Match& m : matches) {
+        if (m.getMatchId() == matchId && m.getResult() != MatchResult::NotPlayed) {
+            m.setResult(newResult);
+            return true;
+        }
+    }
+    return false;
+}
+
 int Tournament::calculatePoints(int playerId, const ScoringRules& rules) const {
     int points = 0;
 
@@ -320,6 +338,32 @@ void Tournament::listStandings(const ScoringRules& rules, std::ostream& out) con
         out << formatPlayerLabel(standings[i].playerId, standings[i].name);
     }
     out << " | Points: " << topPoints << "\n";
+}
+
+bool Tournament::saveResults(const std::string& filename, const ScoringRules& rules) const {
+    if (players.empty()) {
+        return false;
+    }
+
+    std::ofstream file(std::filesystem::u8path(filename));
+    if (!file.is_open()) {
+        return false;
+    }
+
+    file << "TOURNAMENT RESULTS\n\n";
+    file << "Scoring rules:\n"
+         << "Win: " << rules.pointsForWin()
+         << " | Draw: " << rules.pointsForDraw()
+         << " | Loss: " << rules.pointsForLoss() << "\n\n";
+    file << "Played matches: " << getPlayedMatchCount()
+         << "/" << getPossibleMatchCount() << "\n\n";
+
+    listMatch(file);
+    file << "\n";
+    listStandings(rules, file);
+
+    file.close();
+    return static_cast<bool>(file);
 }
 
 bool Tournament::isPlayerRegistered(int playerId) const {

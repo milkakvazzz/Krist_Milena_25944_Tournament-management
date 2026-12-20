@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <filesystem>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -59,7 +60,9 @@ int runConsole() {
                       << " \"listmatch\" to view all matches\n"
                       << " \"schedule\" to create matches for all pairs\n"
                       << " \"result\" to record a match result\n"
+                      << " \"editresult\" to edit a recorded result\n"
                       << " \"standings\" to view the standings\n"
+                      << " \"save\" to save a text report\n"
                       << " \"q\" to quit\n";
         } 
         
@@ -77,7 +80,7 @@ int runConsole() {
         }
 
         else if(input == "listmatch") {
-            tournament.listMatch();
+            tournament.listMatch(std::cout);
         }
         
         else if (input == "match") {
@@ -117,8 +120,13 @@ int runConsole() {
             tournament.generateSchedule();
         }
 
-        else if (input == "result") {
-            if (!tournament.canRecordResult()) {
+        else if (input == "result" || input == "editresult") {
+            const bool editing = input == "editresult";
+            if (editing && tournament.getPlayedMatchCount() == 0) {
+                std::cout << "No recorded results to edit.\n";
+                continue;
+            }
+            if (!editing && !tournament.canRecordResult()) {
                 continue;
             }
 
@@ -133,7 +141,7 @@ int runConsole() {
                 std::cout << "Invalid match number.\n";
                 continue;
             }
-            if (!tournament.canRecordResult(matchId)) {
+            if (!editing && !tournament.canRecordResult(matchId)) {
                 continue;
             }
 
@@ -143,19 +151,36 @@ int runConsole() {
                 break;
             }
 
+            MatchResult result;
             if (resultInput == "1") {
-                tournament.recordResult(matchId, MatchResult::FirstPlayerWin);
+                result = MatchResult::FirstPlayerWin;
             } else if (resultInput == "2") {
-                tournament.recordResult(matchId, MatchResult::SecondPlayerWin);
+                result = MatchResult::SecondPlayerWin;
             } else if (resultInput == "3") {
-                tournament.recordResult(matchId, MatchResult::Draw);
+                result = MatchResult::Draw;
             } else {
                 std::cout << "Invalid result. Enter 1, 2 or 3.\n";
+                continue;
+            }
+
+            if (editing) {
+                if (tournament.editResult(matchId, result)) {
+                    std::cout << "Result updated for match #" << matchId << ".\n";
+                } else {
+                    std::cout << "Only played matches can be edited. Check the match number.\n";
+                }
+            } else {
+                tournament.recordResult(matchId, result);
             }
         }
 
-        else if (input == "standings") {
-            if (tournament.getPlayedMatchCount() == 0) {
+        else if (input == "standings" || input == "save") {
+            const bool saving = input == "save";
+            if (saving && tournament.getPlayers().empty()) {
+                std::cout << "No players registered yet.\n";
+                continue;
+            }
+            if (!saving && tournament.getPlayedMatchCount() == 0) {
                 ThreePointRules rules;
                 tournament.listStandings(rules, std::cout);
                 continue;
@@ -167,14 +192,47 @@ int runConsole() {
                 break;
             }
 
-            if (rulesInput == "1") {
-                ThreePointRules rules;
-                tournament.listStandings(rules, std::cout);
-            } else if (rulesInput == "2") {
-                TwoPointRules rules;
-                tournament.listStandings(rules, std::cout);
-            } else {
+            if (rulesInput != "1" && rulesInput != "2") {
                 std::cout << "Invalid choice. Enter 1 or 2.\n";
+                continue;
+            }
+
+            ThreePointRules threePointRules;
+            TwoPointRules twoPointRules;
+            const ScoringRules& rules = rulesInput == "1"
+                ? static_cast<const ScoringRules&>(threePointRules) : twoPointRules;
+
+            if (!saving) {
+                tournament.listStandings(rules, std::cout);
+                continue;
+            }
+
+            std::cout << "Enter filename (Enter for tournament_results.txt): ";
+            std::string filename;
+            if (!readInput(filename)) {
+                break;
+            }
+            if (filename.empty()) {
+                filename = "tournament_results.txt";
+            } else if (std::filesystem::u8path(filename).extension().empty()) {
+                filename += ".txt";
+            }
+
+            std::error_code error;
+            if (std::filesystem::exists(std::filesystem::u8path(filename), error)) {
+                std::cout << "File already exists. Overwrite? (y/n): ";
+                std::string answer;
+                if (!readInput(answer)) {
+                    break;
+                }
+                if (answer != "y" && answer != "Y") {
+                    continue;
+                }
+            }
+            if (!error && tournament.saveResults(filename, rules)) {
+                std::cout << "Results saved to " << filename << ".\n";
+            } else {
+                std::cout << "Could not save results. Check the file path.\n";
             }
         }
         else {

@@ -13,6 +13,7 @@
 #include <QFont> // для работы со шрифтами
 #include <QStackedWidget> // для создания переключаемых страниц
 #include <QComboBox>
+#include <QFileDialog>
 #include <QInputDialog>
 #include <QMessageBox>
 #include <sstream>
@@ -123,14 +124,24 @@ void setupTournamentWindow(QWidget& window, Tournament& tournament) {
     auto* recordResultButton = new QPushButton(QStringLiteral("Record Result"));
     recordResultButton->setObjectName(QStringLiteral("recordResultButton"));
     recordResultButton->setEnabled(false);
+    auto* editResultButton = new QPushButton(QStringLiteral("Edit Result"));
+    editResultButton->setObjectName(QStringLiteral("editResultButton"));
+    editResultButton->setEnabled(false);
     auto* standingsButton = new QPushButton(QStringLiteral("Standings"));
     standingsButton->setObjectName(QStringLiteral("standingsButton"));
+    auto* saveResultsButton = new QPushButton(QStringLiteral("Save Results"));
+    saveResultsButton->setObjectName(QStringLiteral("saveResultsButton"));
     auto* matchActions = new QHBoxLayout;
     matchActions->addWidget(autoScheduleButton);
     matchActions->addWidget(recordResultButton);
-    matchActions->addWidget(standingsButton);
+    matchActions->addWidget(editResultButton);
     matchActions->addStretch();
     matchesLayout->addLayout(matchActions);
+    auto* resultsActions = new QHBoxLayout;
+    resultsActions->addWidget(standingsButton);
+    resultsActions->addWidget(saveResultsButton);
+    resultsActions->addStretch();
+    matchesLayout->addLayout(resultsActions);
 
     matchesLayout->addWidget(backToPlayersButton, 0, Qt::AlignLeft);
     pages->addWidget(matchesWindow);
@@ -181,7 +192,9 @@ void setupTournamentWindow(QWidget& window, Tournament& tournament) {
         addMatchButton->setEnabled(enoughPlayers);
         autoScheduleButton->setEnabled(enoughPlayers);
         recordResultButton->setEnabled(enoughPlayers);
+        editResultButton->setEnabled(enoughPlayers);
         standingsButton->setEnabled(!tournament.getPlayers().empty());
+        saveResultsButton->setEnabled(!tournament.getPlayers().empty());
         matchStatus->setText(enoughPlayers ? QString() : QStringLiteral("Add at least two players to schedule matches."));
         refreshMatches();
         pages->setCurrentWidget(matchesWindow);
@@ -213,14 +226,14 @@ void setupTournamentWindow(QWidget& window, Tournament& tournament) {
                                   : QStringLiteral("All pairs already have matches."));
     });
 
-    QObject::connect(recordResultButton, &QPushButton::clicked, matchesWindow, [=, &tournament] {
+    const auto changeResult = [=, &tournament](bool editing) {
         const auto* item = matchesList->currentItem();
         if (!item) {
             matchStatus->setText(QStringLiteral("Select a match first."));
             return;
         }
         const int matchId = item->data(Qt::UserRole).toInt();
-        if (!tournament.canRecordResult(matchId)) {
+        if (!editing && !tournament.canRecordResult(matchId)) {
             matchStatus->setText(QStringLiteral("This match already has a result."));
             return;
         }
@@ -228,30 +241,55 @@ void setupTournamentWindow(QWidget& window, Tournament& tournament) {
             if (match.getMatchId() != matchId) {
                 continue;
             }
+            if (editing && match.getResult() == MatchResult::NotPlayed) {
+                matchStatus->setText(QStringLiteral("This match has not been played yet."));
+                return;
+            }
             const QStringList choices{
                 labelForId(match.getFirstPlayerId()) + QStringLiteral(" wins"),
                 labelForId(match.getSecondPlayerId()) + QStringLiteral(" wins"),
                 QStringLiteral("Draw"),
             };
+            int currentChoice = 0;
+            if (match.getResult() == MatchResult::SecondPlayerWin) {
+                currentChoice = 1;
+            } else if (match.getResult() == MatchResult::Draw) {
+                currentChoice = 2;
+            }
             bool accepted = false;
-            const QString choice = QInputDialog::getItem(matchesWindow, QStringLiteral("Record Result"),
-                QStringLiteral("Result:"), choices, 0, false, &accepted);
+            const QString choice = QInputDialog::getItem(matchesWindow,
+                editing ? QStringLiteral("Edit Result") : QStringLiteral("Record Result"),
+                QStringLiteral("Result:"), choices, currentChoice, false, &accepted);
             if (!accepted) {
                 return;
             }
             const MatchResult result = choice == choices[0] ? MatchResult::FirstPlayerWin
                 : choice == choices[1] ? MatchResult::SecondPlayerWin : MatchResult::Draw;
-            tournament.recordResult(matchId, result);
+            if (editing) {
+                if (!tournament.editResult(matchId, result)) {
+                    matchStatus->setText(QStringLiteral("Could not edit result."));
+                    return;
+                }
+            } else {
+                tournament.recordResult(matchId, result);
+            }
             refreshMatches();
-            matchStatus->setText(QStringLiteral("Result saved."));
+            matchStatus->setText(editing ? QStringLiteral("Result updated.") : QStringLiteral("Result saved."));
             return;
         }
+    };
+    QObject::connect(recordResultButton, &QPushButton::clicked, matchesWindow, [changeResult] {
+        changeResult(false);
+    });
+    QObject::connect(editResultButton, &QPushButton::clicked, matchesWindow, [changeResult] {
+        changeResult(true);
     });
 
-    QObject::connect(standingsButton, &QPushButton::clicked, matchesWindow, [=, &tournament] {
+    const auto showOrSaveStandings = [=, &tournament](bool saving) {
         const QStringList choices{QStringLiteral("3–1–0"), QStringLiteral("2–1–0")};
         bool accepted = false;
-        const QString choice = QInputDialog::getItem(matchesWindow, QStringLiteral("Standings"),
+        const QString choice = QInputDialog::getItem(matchesWindow,
+            saving ? QStringLiteral("Save Results") : QStringLiteral("Standings"),
             QStringLiteral("Scoring rule (win–draw–loss):"), choices, 0, false, &accepted);
         if (!accepted) {
             return;
@@ -260,6 +298,22 @@ void setupTournamentWindow(QWidget& window, Tournament& tournament) {
         const TwoPointRules twoPointRules;
         const ScoringRules& rules = choice == choices[0]
             ? static_cast<const ScoringRules&>(threePointRules) : twoPointRules;
+        if (saving) {
+            QFileDialog fileDialog(matchesWindow, QStringLiteral("Save Results"));
+            fileDialog.setAcceptMode(QFileDialog::AcceptSave);
+            fileDialog.setNameFilter(QStringLiteral("Text files (*.txt)"));
+            fileDialog.setDefaultSuffix(QStringLiteral("txt"));
+            fileDialog.selectFile(QStringLiteral("tournament_results.txt"));
+            if (fileDialog.exec() == QDialog::Accepted) {
+                const QString filename = fileDialog.selectedFiles().first();
+                if (tournament.saveResults(filename.toStdString(), rules)) {
+                    matchStatus->setText(QStringLiteral("Results saved."));
+                } else {
+                    matchStatus->setText(QStringLiteral("Could not save results. Check the file path."));
+                }
+            }
+            return;
+        }
         std::ostringstream out;
         tournament.listStandings(rules, out);
         const QString standings = QString::fromStdString(out.str());
@@ -267,6 +321,12 @@ void setupTournamentWindow(QWidget& window, Tournament& tournament) {
                            QMessageBox::Ok, matchesWindow);
         dialog.setTextFormat(Qt::PlainText);
         dialog.exec();
+    };
+    QObject::connect(standingsButton, &QPushButton::clicked, matchesWindow, [showOrSaveStandings] {
+        showOrSaveStandings(false);
+    });
+    QObject::connect(saveResultsButton, &QPushButton::clicked, matchesWindow, [showOrSaveStandings] {
+        showOrSaveStandings(true);
     });
 
     QObject::connect(backToPlayersButton, &QPushButton::clicked, pages, [pages, playersPage] {
