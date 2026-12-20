@@ -236,14 +236,19 @@ TEST_F(TournamentWindowTest, StandingsDisplaysPointsForBothScoringRules) {
     ASSERT_NE(schedule, nullptr);
     ASSERT_NE(standings, nullptr);
 
+    const QString initialTable = openStandings(*standings, 0);
+    EXPECT_TRUE(initialTable.contains(QStringLiteral("The tournament has not started yet.")));
+
     schedule->click();
     ASSERT_EQ(tournament.getMatchCount(), 1);
     tournament.recordResult(1, MatchResult::FirstPlayerWin);
 
     const QString threePointTable = openStandings(*standings, 0);
     const QString twoPointTable = openStandings(*standings, 1);
-    EXPECT_TRUE(threePointTable.contains(QStringLiteral("1 Anna: 3\n2 Max: 0")));
-    EXPECT_TRUE(twoPointTable.contains(QStringLiteral("1 Anna: 2\n2 Max: 0")));
+    EXPECT_TRUE(threePointTable.contains(QStringLiteral("player1 Anna - 3 points\nplayer2 Max - 0 points")));
+    EXPECT_TRUE(threePointTable.contains(QStringLiteral("Tournament winner: player1 Anna | Points: 3")));
+    EXPECT_TRUE(twoPointTable.contains(QStringLiteral("player1 Anna - 2 points\nplayer2 Max - 0 points")));
+    EXPECT_TRUE(twoPointTable.contains(QStringLiteral("Tournament winner: player1 Anna | Points: 2")));
 }
 
 int main(int argc, char* argv[]) {

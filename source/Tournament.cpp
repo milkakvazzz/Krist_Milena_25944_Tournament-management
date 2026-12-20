@@ -89,7 +89,7 @@ void Tournament::addMatch(int firstPlayerId, int secondPlayerId) {
         return;
     }
 
-    saveMatch(firstPlayerId, secondPlayerId);
+    createMatch(firstPlayerId, secondPlayerId);
     std::cout << "Match #" << matches.back().getMatchId() << " added.\n";
 }
 
@@ -140,7 +140,7 @@ bool Tournament::canChooseOpponent(int playerId) const {
     return false;
 }
 
-void Tournament::saveMatch(int firstPlayerId, int secondPlayerId) {
+void Tournament::createMatch(int firstPlayerId, int secondPlayerId) {
     Match match(matchIdCounter, firstPlayerId, secondPlayerId);
     matches.push_back(match);
     ++matchIdCounter;
@@ -160,7 +160,7 @@ void Tournament::generateSchedule() {
             int secondPlayerId = players[j].getId();
 
             if (!isMatchScheduled(firstPlayerId, secondPlayerId)) {
-                saveMatch(firstPlayerId, secondPlayerId);
+                createMatch(firstPlayerId, secondPlayerId);
             }
         }
     }

@@ -15,7 +15,7 @@
 #include <QComboBox>
 #include <QInputDialog>
 #include <QMessageBox>
-#include <algorithm>
+#include <sstream>
 
 void setupTournamentWindow(QWidget& window, Tournament& tournament) {
     window.setWindowTitle(QStringLiteral("Tournament Manager"));
@@ -260,22 +260,10 @@ void setupTournamentWindow(QWidget& window, Tournament& tournament) {
         const TwoPointRules twoPointRules;
         const ScoringRules& rules = choice == choices[0]
             ? static_cast<const ScoringRules&>(threePointRules) : twoPointRules;
-        struct Row {
-            QString player;
-            int points;
-        };
-        std::vector<Row> rows;
-        for (const Player& player : tournament.getPlayers()) {
-            rows.push_back({playerLabel(player), tournament.calculatePoints(player.getId(), rules)});
-        }
-        std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
-            return a.points > b.points;
-        });
-        QStringList standings;
-        for (const Row& row : rows) {
-            standings.append(QStringLiteral("%1: %2").arg(row.player).arg(row.points));
-        }
-        QMessageBox dialog(QMessageBox::Information, QStringLiteral("Standings"), standings.join(QChar(10)),
+        std::ostringstream out;
+        tournament.listStandings(rules, out);
+        const QString standings = QString::fromStdString(out.str());
+        QMessageBox dialog(QMessageBox::Information, QStringLiteral("Standings"), standings,
                            QMessageBox::Ok, matchesWindow);
         dialog.setTextFormat(Qt::PlainText);
         dialog.exec();

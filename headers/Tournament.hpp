@@ -17,7 +17,7 @@ private:
     bool isMatchScheduled(int firstPlayerId, int secondPlayerId) const;
     std::size_t getPossibleMatchCount() const;
     std::size_t findMatchForResult(int matchId) const;
-    void saveMatch(int firstPlayerId, int secondPlayerId);
+    void createMatch(int firstPlayerId, int secondPlayerId);
     std::string getPlayerLabel(int playerId) const;
 
 public:
