@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include "Match.hpp"
@@ -159,4 +162,67 @@ TEST(TournamentTests, StandingsShowSharedFirstPlaceAfterAllMatches) {
                              "player1 Anna - 0 points"), std::string::npos);
     EXPECT_NE(standings.find("Shared first place: player2 Max, player3 Alex | Points: 4"),
               std::string::npos);
+}
+
+TEST(TournamentTests, EditResultUpdatesPointsAndWinner) {
+    Tournament tournament;
+    tournament.addPlayer("Anna");
+    tournament.addPlayer("Max");
+    tournament.generateSchedule();
+    tournament.recordResult(1, MatchResult::FirstPlayerWin);
+
+    ASSERT_TRUE(tournament.editResult(1, MatchResult::SecondPlayerWin));
+    EXPECT_EQ(tournament.getPlayedMatchCount(), 1);
+    EXPECT_FALSE(tournament.canRecordResult(1));
+
+    ThreePointRules threePointRules;
+    TwoPointRules twoPointRules;
+    EXPECT_EQ(tournament.calculatePoints(1, threePointRules), 0);
+    EXPECT_EQ(tournament.calculatePoints(2, threePointRules), 3);
+    EXPECT_EQ(tournament.calculatePoints(2, twoPointRules), 2);
+
+    std::ostringstream printed;
+    tournament.listStandings(threePointRules, printed);
+    EXPECT_NE(printed.str().find("Tournament winner: player2 Max | Points: 3"), std::string::npos);
+}
+
+TEST(TournamentTests, RejectsInvalidResultEdits) {
+    Tournament tournament;
+    tournament.addPlayer("Anna");
+    tournament.addPlayer("Max");
+    tournament.generateSchedule();
+
+    EXPECT_FALSE(tournament.editResult(1, MatchResult::Draw));
+    tournament.recordResult(1, MatchResult::FirstPlayerWin);
+    EXPECT_FALSE(tournament.editResult(10, MatchResult::Draw));
+    EXPECT_FALSE(tournament.editResult(1, MatchResult::NotPlayed));
+    EXPECT_EQ(tournament.getMatches().front().getResult(), MatchResult::FirstPlayerWin);
+}
+
+TEST(TournamentTests, SavesResultsToTextFile) {
+    Tournament tournament;
+    tournament.addPlayer("Anna");
+    tournament.addPlayer("Max");
+    tournament.generateSchedule();
+    tournament.recordResult(1, MatchResult::FirstPlayerWin);
+    ASSERT_TRUE(tournament.editResult(1, MatchResult::Draw));
+    TwoPointRules rules;
+
+    const auto timestamp = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto path = std::filesystem::path(testing::TempDir()) /
+        ("tournament_test_" + std::to_string(timestamp) + ".txt");
+    EXPECT_TRUE(tournament.saveResults(path.u8string(), rules));
+    std::ifstream file(path);
+    EXPECT_TRUE(file.is_open());
+    std::ostringstream report;
+    report << file.rdbuf();
+    file.close();
+    std::filesystem::remove(path);
+
+    EXPECT_NE(report.str().find("Win: 2 | Draw: 1 | Loss: 0"), std::string::npos);
+    EXPECT_NE(report.str().find("Played matches: 1/1"), std::string::npos);
+    EXPECT_NE(report.str().find("Match #1: player1 Anna VS player2 Max - draw"), std::string::npos);
+    EXPECT_NE(report.str().find("player1 Anna - 1 points\nplayer2 Max - 1 points"), std::string::npos);
+    EXPECT_NE(report.str().find("Shared first place: player1 Anna, player2 Max"), std::string::npos);
+    EXPECT_FALSE(tournament.saveResults("", rules));
 }

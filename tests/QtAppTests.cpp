@@ -4,6 +4,8 @@
 #include "Tournament.hpp"
 #include <QApplication>
 #include <QComboBox>
+#include <QFile>
+#include <QFileDialog>
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
@@ -11,6 +13,7 @@
 #include <QListWidget>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QTemporaryDir>
 #include <QTimer>
 #include <QWidget>
 
@@ -58,7 +61,7 @@ protected:
         ASSERT_TRUE(matchesList->isVisible());
     }
 
-    void chooseResult(QPushButton& record, bool accept) {
+    void chooseResult(QPushButton& record, bool accept, int resultIndex = -1) {
         QTimer timer;
         timer.setSingleShot(true);
         bool dialogOpened = false;
@@ -73,6 +76,9 @@ protected:
             }
             dialogOpened = true;
             if (accept) {
+                if (resultIndex >= 0) {
+                    dialog->setTextValue(dialog->comboBoxItems().value(resultIndex));
+                }
                 dialog->accept();
             } else {
                 dialog->reject();
@@ -251,8 +257,91 @@ TEST_F(TournamentWindowTest, StandingsDisplaysPointsForBothScoringRules) {
     EXPECT_TRUE(twoPointTable.contains(QStringLiteral("Tournament winner: player1 Anna | Points: 2")));
 }
 
+TEST_F(TournamentWindowTest, EditResultChangesPlayedMatchOnly) {
+    ASSERT_NO_FATAL_FAILURE(addPlayer(QStringLiteral("Anna")));
+    ASSERT_NO_FATAL_FAILURE(addPlayer(QStringLiteral("Max")));
+    ASSERT_NO_FATAL_FAILURE(openMatches());
+    auto* schedule = button("autoScheduleButton");
+    auto* record = button("recordResultButton");
+    auto* edit = button("editResultButton");
+    ASSERT_NE(schedule, nullptr);
+    ASSERT_NE(record, nullptr);
+    ASSERT_NE(edit, nullptr);
+
+    schedule->click();
+    matchesList->setCurrentRow(0);
+    edit->click();
+    EXPECT_EQ(status->text(), QStringLiteral("This match has not been played yet."));
+
+    chooseResult(*record, true);
+    matchesList->setCurrentRow(0);
+    chooseResult(*edit, false);
+    EXPECT_EQ(tournament.getMatches().front().getResult(), MatchResult::FirstPlayerWin);
+
+    chooseResult(*edit, true, 1);
+    EXPECT_EQ(tournament.getMatches().front().getResult(), MatchResult::SecondPlayerWin);
+    EXPECT_TRUE(matchesList->item(0)->text().contains(QStringLiteral("2 Max won")));
+    EXPECT_EQ(status->text(), QStringLiteral("Result updated."));
+}
+
+TEST_F(TournamentWindowTest, SaveResultsCreatesTextReport) {
+    ASSERT_NO_FATAL_FAILURE(addPlayer(QStringLiteral("Anna")));
+    ASSERT_NO_FATAL_FAILURE(addPlayer(QStringLiteral("Max")));
+    ASSERT_NO_FATAL_FAILURE(openMatches());
+    auto* schedule = button("autoScheduleButton");
+    auto* save = button("saveResultsButton");
+    ASSERT_NE(schedule, nullptr);
+    ASSERT_NE(save, nullptr);
+    schedule->click();
+    tournament.recordResult(1, MatchResult::FirstPlayerWin);
+
+    QTemporaryDir directory;
+    ASSERT_TRUE(directory.isValid());
+    const QString filename = directory.filePath(QStringLiteral("results.txt"));
+    QTimer selectRules;
+    QTimer selectFile;
+    selectRules.setSingleShot(true);
+    selectFile.setSingleShot(true);
+    QObject::connect(&selectFile, &QTimer::timeout, &window, [&] {
+        auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+        if (dialog) {
+            dialog->setDirectory(directory.path());
+            dialog->selectFile(filename);
+            static_cast<QDialog*>(dialog)->accept();
+        } else {
+            ADD_FAILURE() << "Expected the file dialog";
+            if (auto* other = qobject_cast<QDialog*>(QApplication::activeModalWidget())) {
+                other->reject();
+            }
+        }
+    });
+    QObject::connect(&selectRules, &QTimer::timeout, &window, [&] {
+        auto* dialog = qobject_cast<QInputDialog*>(QApplication::activeModalWidget());
+        if (dialog) {
+            dialog->setTextValue(dialog->comboBoxItems().value(1));
+            selectFile.start(0);
+            dialog->accept();
+        } else {
+            ADD_FAILURE() << "Expected the scoring rule dialog";
+            if (auto* other = qobject_cast<QDialog*>(QApplication::activeModalWidget())) {
+                other->reject();
+            }
+        }
+    });
+    selectRules.start(0);
+    save->click();
+
+    QFile report(filename);
+    ASSERT_TRUE(report.open(QIODevice::ReadOnly));
+    const QByteArray text = report.readAll();
+    EXPECT_TRUE(text.contains("Win: 2 | Draw: 1 | Loss: 0"));
+    EXPECT_TRUE(text.contains("Tournament winner: player1 Anna | Points: 2"));
+    EXPECT_EQ(status->text(), QStringLiteral("Results saved."));
+}
+
 int main(int argc, char* argv[]) {
     ::testing::InitGoogleTest(&argc, argv);
+    QApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
     QApplication app(argc, argv);
     return RUN_ALL_TESTS();
 }
